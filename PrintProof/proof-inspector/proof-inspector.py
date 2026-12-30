@@ -14,6 +14,7 @@ import fitz
 from PIL import Image
 import shutil
 from pillow_heif import register_heif_opener
+from card_matcher import SheetMatcher
 
 prob = 0.05 # 100%
 bleed = 0
@@ -24,7 +25,6 @@ test_len = 0
 pdf_check = 0 # 0 start 1 pdf 2 png 3 heic
 hidden_pixel = 60
 find_check = False
-good_match_points = 20
 
 register_heif_opener()
 
@@ -81,76 +81,6 @@ def multi_scale_template_matching(image, template, scale_range=(0.25, 1), scale_
             #cv2.imwrite(".\\pic_compared_files\\output\\template_2.png", resized)
 
     return best_match, best_scale, best_score
-
-def locate_card(large_image, card_image, output):
-    global good_match_points, find_check
-    find_check = False
-    # 轉換為灰度圖
-    large_gray = cv2.cvtColor(large_image, cv2.COLOR_BGR2GRAY)
-    card_gray = cv2.cvtColor(card_image, cv2.COLOR_BGR2GRAY)
-    
-    # 初始化SIFT檢測器
-    sift = cv2.SIFT_create()
-    
-    # 找到特徵點和描述符
-    kp1, des1 = sift.detectAndCompute(card_gray, None)
-    kp2, des2 = sift.detectAndCompute(large_gray, None)
-    
-    # FLANN參數
-    FLANN_INDEX_KDTREE = 1
-    index_params = dict(algorithm=FLANN_INDEX_KDTREE, trees=5)
-    search_params = dict(checks=50)
-    
-    # 使用FLANN匹配器
-    flann = cv2.FlannBasedMatcher(index_params, search_params)
-    matches = flann.knnMatch(des1, des2, k=2)
-    
-    # 儲存好的匹配
-    good_matches = []
-    for m, n in matches:
-        if m.distance < 0.7 * n.distance: # 0.7 0.6 0.5
-            good_matches.append(m)
-    
-    # 如果找到足夠的匹配點
-    if len(good_matches) > 10:
-        src_pts = np.float32([kp1[m.queryIdx].pt for m in good_matches]).reshape(-1, 1, 2)
-        dst_pts = np.float32([kp2[m.trainIdx].pt for m in good_matches]).reshape(-1, 1, 2)
-        
-        # 計算單應性矩陣
-        M, mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 5.0)
-        
-        # 檢查內點的數量
-        matchesMask = mask.ravel().tolist()
-        inliers = sum(matchesMask)
-
-        # 計算匹配點的分佈
-        if inliers > good_match_points:
-            x_coords = dst_pts[:, 0, 0]
-            y_coords = dst_pts[:, 0, 1]
-            x_range = np.max(x_coords) - np.min(x_coords)
-            y_range = np.max(y_coords) - np.min(y_coords)
-
-            # 如果匹配點分佈過於集中，可能是誤匹配
-            if x_range > 100 and y_range > 100:
-                # 獲取卡片的角點
-                h, w = card_gray.shape
-                pts = np.float32([[0, 0], [0, h-1], [w-1, h-1], [w-1, 0]]).reshape(-1, 1, 2)
-        
-                # 透視變換
-                dst = cv2.perspectiveTransform(pts, M)
-                #print(dst)
-                # 在大圖上畫出卡片的輪廓
-                print(f"找到卡片，內點數量：{inliers}")
-                cv2.polylines(output, [np.int32(dst)], True, (0, 255, 0), 3, cv2.LINE_AA)
-                find_check = True
-            else:
-                print("匹配點分佈過於集中，可能是誤匹配")
-        else:
-            print("內點數量不足，未找到可靠匹配")
-    else:
-        print("良好匹配點不足，可能沒有找到卡片")
-        
-    return output, find_check
 
 def convert_heic(input_path, output_path, output_format='png'):
     """
@@ -226,13 +156,14 @@ def compare_process(thread_instance, self):
         if not thread_instance.is_running:
             break
         image0 = read_image_with_unicode_path(self.in2_png[j]) # , cv2.IMREAD_GRAYSCALE 轉灰階
-        image0_ = image0.copy()
         print_image = image0.copy()
+        sheet = SheetMatcher(image0) # 大圖特徵只算一次
+        process_, process_2 = "", 100
         #image0_ = self.preprocess_image2(image0)
 
-        fp_path = os.path.join(save_path, f"{self.in2_pure[j]}_findcheck.txt")
+        fp_path = os.path.join(save_path, f"{self.in2_png_pure2[j]}_findcheck.txt")
         #fp = open(save_path + "/" + self.in2_png_pure2[j] + "_findcheck.txt", "w")
-        fp = open(fp_path, "w")
+        fp = open(fp_path, "w", encoding="utf-8")
         for index_i, i in enumerate(self.in_page): # for i in range(self.in_png_len):
             if not thread_instance.is_running:
                 break
@@ -266,19 +197,15 @@ def compare_process(thread_instance, self):
                 return None
                 #sys.exit()
 
-            h, w = image_.shape[:2]
-            H, W = image0.shape[:2]
-            if (h > H or w > W):
-                self.prob.append(-1)
-                self.x1.append((0, 0))
-                self.x2.append((-1, -1))
-                continue
             '''
             res = cv2.matchTemplate(image0, image_, cv2.TM_CCOEFF_NORMED)
             min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(res)
             '''
             #match, scale, score = multi_scale_template_matching(image0_, image_)
-            print_image, find_check = locate_card(image0_, image_, print_image)
+            find_check, quad, inliers, score = sheet.locate(image_)
+            print(f"{self.in_png_pure2[i]}: {find_check} 內點={inliers} 相似度={score:.3f}")
+            if find_check:
+                cv2.polylines(print_image, [np.int32(quad)], True, (0, 255, 0), 3, cv2.LINE_AA)
 
             #scaled_h, scaled_w = int(h * scale), int(w * scale)
             #top_left = match
@@ -353,7 +280,7 @@ def compare_process(thread_instance, self):
 
         # save png
         print("save")
-        output_path = os.path.join(save_path, "output", f"{self.in2_pure[j]}_{prob}.png")
+        output_path = os.path.join(save_path, "output", f"{self.in2_png_pure2[j]}_{prob}.png")
         success = write_image_with_unicode_path(output_path, print_image)
         if success:
             print(f"圖片成功保存至: {output_path}")
@@ -624,7 +551,7 @@ class MyWidget(QtWidgets.QWidget):
             for i in range(len(self.in2_pdf)):
                 tmp = self.in2_pure[i]
                 fn = os.path.join(save_path, "tmp2", tmp)
-                fn2 = tmp[:-4]
+                fn2 = tmp # tmp 已經沒有副檔名
                 shutil.copy2(self.in2_pdf[i], fn)
 
                 self.in2_png.append(fn)

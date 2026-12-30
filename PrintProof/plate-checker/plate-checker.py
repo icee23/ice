@@ -87,7 +87,8 @@ def compare_process(thread_instance, self):
 
         fp_path = os.path.join(save_path, f"{self.in2_png_pure2[j]}_prob.txt")
         #fp = open(save_path + "/" + self.in2_png_pure2[j] + "_prob.txt", "w")
-        fp = open(fp_path, "w")
+        fp = open(fp_path, "w", encoding="utf-8")
+        process_, process_2 = "", 100
         for index_i, i in enumerate(self.in_page): # for i in range(self.in_png_len):
             if not thread_instance.is_running:
                 break
@@ -122,6 +123,7 @@ def compare_process(thread_instance, self):
                 self.prob.append(-1)
                 self.x1.append((0, 0))
                 self.x2.append((-1, -1))
+                print(self.in_png[i], "-1 False", file=fp) # 卡片比製版大,也要列為沒找到
                 continue
             res = cv2.matchTemplate(image0, image_, cv2.TM_CCOEFF_NORMED)
 
