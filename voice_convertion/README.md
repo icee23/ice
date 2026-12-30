@@ -37,4 +37,6 @@ This project uses voice conversion technology to enhance poor-quality speech rec
 - **Subjective**: 70% preference for DBLSTM over DNN
 - **Cross-lingual**: Successfully reduced noise in Chinese-English mixed speech
 
+## Acknowledgements
 
+The scripts in `src/` come from the example code of [sprocket](https://github.com/k2kobayashi/sprocket) by Kazuhiro Kobayashi, with minor edits (MIT License, see `src/LICENSE.sprocket`). sprocket also provides the feature extraction, GMM and GV modules used here. The DNN/DBLSTM models and language features were added in this project.

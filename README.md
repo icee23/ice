@@ -38,7 +38,8 @@ I'm a software engineer with a passion for AI/ML and automation solutions. With 
 ### 🖨️ [PrintProof - Automated Print Verification System](./PrintProof)
 Computer vision-based system for automated print quality control
 - **Impact:** Reduced verification time from 1-2 hours to 10-15 minutes (80% improvement)
-- **Accuracy:** 100% detection rate for print errors
+- **Matching:** SIFT + homography, then a content check on the aligned region; 11/11 cards found on the sample sheet, 0 false matches in 59 negative tests
+- **Speed:** Sample sheet matched in 4.4 s, down from 31.5 s, by computing sheet features once
 - **Tech:** Python, OpenCV, Image Processing
 
 ### 🔔 [Line Notify Integration](./line_notify)
@@ -56,11 +57,12 @@ Refine unvoiced/voiced boundaries in HTK labels
 - **Features:** Batch processing, Automated optimization
 - **Tech:** Python, Digital Signal Processing, NumPy, C
 
-### 🎙️ [Voice Conversion - Speech Quality Enhancement](./voice_conversion)
+### 🎙️ [Voice Conversion - Speech Quality Enhancement](./voice_convertion)
 Voice conversion system for speech corpus quality improvement using deep learning
 - **Achievement:** ROCLING 2019 Poster Presentation 2nd Place 🥈
 - **Impact:** Successfully enhanced TTS corpus quality, reducing noise and echo
 - **Tech:** Python, PyTorch, WORLD Vocoder, DBLSTM, Signal Processing
+- **Built on:** [sprocket](https://github.com/k2kobayashi/sprocket) for feature extraction and the GMM baseline
 - **Application:** Enhanced 1,478 audio files across 4 speaking rates
 
 ## 🏆 Achievements
